@@ -377,6 +377,30 @@ def _find_gtid_by_binlog_coordinates(mysql_conn: MySQLConnection, log_file: str,
     return gtid_to_use
 
 
+def _extract_binlog_number(filename: str) -> int:
+    """
+    Extract numeric suffix from binlog filename.
+
+    Binlog filenames can follow different formats:
+    - <prefix>.<numeric_suffix> (e.g., 'mysql-bin-changelog.000010', 'binlog.1000176')
+    - <prefix><numeric_suffix> (e.g., 'binlog0001')
+
+    Args:
+        filename: The binlog filename
+
+    Returns:
+        The numeric suffix as an integer
+    """
+    # First try the dot-separated format (most common in production)
+    if '.' in filename:
+        return int(filename.split('.')[-1])
+    # Fall back to extracting trailing digits for formats like 'binlog0001'
+    match = re.search(r'(\d+)$', filename)
+    if match:
+        return int(match.group(1))
+    raise ValueError(f"Could not extract binlog number from filename: {filename}")
+
+
 def get_min_log_pos_per_log_file(binlog_streams_map, state) -> Dict[str, Dict]:
     min_log_pos_per_file = {}
 
@@ -423,7 +447,9 @@ def calculate_bookmark(mysql_conn, binlog_streams_map, state) -> Tuple[str, int]
                     raise Exception('Unable to replicate binlog stream because the following binary log(s) no longer '
                                     f'exist: {", ".join(expired_logs)}')
 
-                for log_file in sorted(server_logs_set):
+                # Sort binlog files by numeric suffix to handle transition from zero-padded
+                # (e.g., 000001) to non-padded (e.g., 1000000) filenames correctly.
+                for log_file in sorted(server_logs_set, key=_extract_binlog_number):
                     if min_log_pos_per_file.get(log_file):
                         return log_file, min_log_pos_per_file[log_file]['log_pos']
 
@@ -623,7 +649,11 @@ def _run_binlog_sync(
         # The iterator across python-mysql-replication's fetchone method should ultimately terminate
         # upon receiving an EOF packet. There seem to be some cases when a MySQL server will not send
         # one causing binlog replication to hang.
-        if (log_file > end_log_file) or (end_log_file == log_file and log_pos >= end_log_pos):
+        # Use numeric comparison for binlog filenames to handle transition from zero-padded (e.g., 000001)
+        # to non-padded (e.g., 1000000) filenames correctly.
+        current_log_num = _extract_binlog_number(log_file)
+        end_log_num = _extract_binlog_number(end_log_file)
+        if (current_log_num > end_log_num) or (current_log_num == end_log_num and log_pos >= end_log_pos):
             LOGGER.info('BinLog reader (file: %s, pos:%s) has reached or exceeded end position, exiting!',
                         log_file,
                         log_pos)
