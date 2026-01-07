@@ -40,7 +40,8 @@ setup(name='pipelinewise',
           'dnspython==2.1.*',
           'boto3>=1.21,<1.27',
           'chardet==4.0.0',
-          'backports.tarfile==1.2.0'
+          'backports.tarfile==1.2.0',
+          'python-json-logger==2.0.7'
       ],
       extras_require={
           'test': [
@@ -75,7 +76,9 @@ setup(name='pipelinewise',
           ],
           'pipelinewise': [
               'logging.conf',
-              'logging_debug.conf'
+              'logging_debug.conf',
+              'logging_json.conf',
+              'logging_json_debug.conf'
           ]
       },
       include_package_data=True)

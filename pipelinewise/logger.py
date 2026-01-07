@@ -13,6 +13,13 @@ class Logger:
         # Use custom logging configuration if LOGGING_CONF_FILE env var defined
         if 'LOGGING_CONF_FILE' in os.environ and os.environ['LOGGING_CONF_FILE']:
             path = os.environ['LOGGING_CONF_FILE']
+        # Use JSON logging configuration if PIPELINEWISE_JSON_LOGS env var is set
+        elif os.environ.get('PIPELINEWISE_JSON_LOGS', '').lower() in ('true', '1', 'yes'):
+            if debug:
+                path = os.path.join(Path(__file__).parent, 'logging_json_debug.conf')
+            else:
+                path = os.path.join(Path(__file__).parent, 'logging_json.conf')
+            os.environ['LOGGING_CONF_FILE'] = path
         # Use the embedded logging_debug.conf config if PipelineWise started in debug mode
         elif debug:
             path = os.path.join(Path(__file__).parent, 'logging_debug.conf')
