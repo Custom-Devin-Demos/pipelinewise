@@ -62,6 +62,20 @@ contain every supporter singer connectors. At the moment there is no official, p
 to download on DockerHub. Once the image is ready, create an alias to the docker wrapper script so you can
 use the ``pipelinewise`` executable commands everywhere on your system:
 
+.. warning::
+
+    **Security Note**: PipelineWise Docker containers run as a non-root user (``pipelinewise``) with
+    UID/GID 1000 for improved security. This is a breaking change for existing deployments.
+
+    When mounting volumes, ensure that host directories are readable and writable by UID 1000.
+    You may need to adjust permissions on your host system:
+
+    .. code-block:: bash
+
+        $ chown -R 1000:1000 /path/to/your/config/directory
+
+    The container's home directory is ``/app``, and configuration files are stored at ``/app/.pipelinewise``.
+
 .. code-block:: bash
 
     $ alias pipelinewise="$(pwd)/bin/pipelinewise-docker"

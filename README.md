@@ -86,6 +86,14 @@ consumes data from taps and do something with it, like load it into a file, API 
 
 If you have [Docker](https://www.docker.com/) installed then using docker is the recommended and easiest method to start using PipelineWise.
 
+> **Security Note**: PipelineWise Docker containers run as a non-root user (`pipelinewise`) with UID/GID 1000 for improved security. This is a breaking change for existing deployments.
+>
+> When mounting volumes, ensure that host directories are readable and writable by UID 1000. You may need to adjust permissions on your host system:
+> ```sh
+> $ chown -R 1000:1000 /path/to/your/config/directory
+> ```
+> The container's home directory is `/app`, and configuration files are stored at `/app/.pipelinewise`.
+
 #### Use official image
 
 PipelineWise images are built on each release and available on [Dockerhub](https://hub.docker.com/r/transferwiseworkspace/pipelinewise)

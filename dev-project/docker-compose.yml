@@ -15,7 +15,7 @@ services:
       # don't create container specific .virtualenvs files on host
       - /opt/pipelinewise/dev-project/.virtualenvs/
       # mount pipelinewise pipe configuration directory to host for ease of troubleshooting
-      - .pipelinewise:/root/.pipelinewise
+      - .pipelinewise:/app/.pipelinewise
       - ./snowflake.pem:/opt/pipelinewise/.ssh/snowflake.pem
 
     # Build only when test databases are ready
