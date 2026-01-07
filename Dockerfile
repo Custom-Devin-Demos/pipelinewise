@@ -14,6 +14,10 @@ RUN apt-get -qq update \
     && rm -rf /var/lib/apt/lists/* \
     && pip install -U --no-cache-dir pip
 
+# Create non-root user
+RUN groupadd -r pipelinewise --gid=1000 && \
+    useradd -r -g pipelinewise --uid=1000 --home-dir=/app --shell=/bin/bash pipelinewise
+
 # Add Mongodb ppa
 RUN wget -qO - https://www.mongodb.org/static/pgp/server-4.4.asc | apt-key add - \
     && echo "deb [ arch=amd64 ] https://repo.mongodb.org/apt/ubuntu bionic/mongodb-org/4.4 multiverse" | tee /etc/apt/sources.list.d/mongodb.list \
@@ -38,7 +42,9 @@ COPY . /app
 
 RUN echo "setup pipelinewise" \
     && cd /app \
-    && make pipelinewise_no_test_extras -e pw_acceptlicenses=y\
-    && ln -s /root/.pipelinewise /app/.pipelinewise
+    && make pipelinewise_no_test_extras -e pw_acceptlicenses=y \
+    && chown -R pipelinewise:pipelinewise /app
+
+USER pipelinewise
 
 ENTRYPOINT ["/app/entrypoint.sh"]

@@ -10,11 +10,17 @@ RUN apt-get -qq update \
     && rm -rf /var/lib/apt/lists/* \
     && pip install -U --no-cache-dir pip
 
+# Create non-root user
+RUN groupadd -r pipelinewise --gid=1000 && \
+    useradd -r -g pipelinewise --uid=1000 --home-dir=/app --shell=/bin/bash pipelinewise
+
 COPY . /app
 
 RUN echo "setup pipelinewise" \
     && cd /app \
     && make pipelinewise_no_test_extras -e pw_acceptlicenses=y \
-    && ln -s /root/.pipelinewise /app/.pipelinewise
+    && chown -R pipelinewise:pipelinewise /app
+
+USER pipelinewise
 
 ENTRYPOINT ["/app/entrypoint.sh"]
