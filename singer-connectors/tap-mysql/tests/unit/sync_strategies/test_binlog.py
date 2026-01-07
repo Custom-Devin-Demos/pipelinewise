@@ -2173,3 +2173,80 @@ class TestBinlogSyncStrategy(TestCase):
         assert message.version == 1
         assert message.record == {'time': '08:30:00'}
         assert message.time_extracted is not None
+
+    def test_extract_binlog_number(self):
+        """Test extracting numeric suffix from various binlog filename formats."""
+        # Test zero-padded filenames with dot separator
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin-changelog.000010'), 10)
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin-changelog.000009'), 9)
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin-changelog.000001'), 1)
+
+        # Test non-padded filenames (7+ digits) - the critical case for the bug fix
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin-changelog.999586'), 999586)
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin-changelog.1000176'), 1000176)
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin-changelog.1000000'), 1000000)
+
+        # Test edge cases with different prefixes (dot-separated)
+        self.assertEqual(binlog._extract_binlog_number('binlog.000001'), 1)
+        self.assertEqual(binlog._extract_binlog_number('binlog.123456789'), 123456789)
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin.000100'), 100)
+
+        # Test filenames without dot separator (e.g., binlog0001)
+        self.assertEqual(binlog._extract_binlog_number('binlog0001'), 1)
+        self.assertEqual(binlog._extract_binlog_number('binlog0002'), 2)
+        self.assertEqual(binlog._extract_binlog_number('binlog0003'), 3)
+        self.assertEqual(binlog._extract_binlog_number('mysql-bin0100'), 100)
+
+    def test_binlog_filename_numeric_comparison(self):
+        """Test that binlog filenames are compared numerically, not lexicographically.
+
+        This test verifies the fix for the bug where string comparison of binlog filenames
+        causes incorrect ordering when transitioning from 6-digit zero-padded format
+        (e.g., mysql-bin-changelog.999586) to 7-digit non-padded format
+        (e.g., mysql-bin-changelog.1000176).
+
+        With string comparison: "999586" > "1000176" (WRONG - causes data loss)
+        With numeric comparison: 999586 < 1000176 (CORRECT)
+        """
+        # Filenames that would be incorrectly ordered with string comparison
+        file_999586 = 'mysql-bin-changelog.999586'
+        file_1000176 = 'mysql-bin-changelog.1000176'
+
+        # Verify that string comparison gives wrong result
+        self.assertTrue(file_999586 > file_1000176,
+                        "String comparison should incorrectly show 999586 > 1000176")
+
+        # Verify that numeric comparison gives correct result
+        num_999586 = binlog._extract_binlog_number(file_999586)
+        num_1000176 = binlog._extract_binlog_number(file_1000176)
+        self.assertTrue(num_999586 < num_1000176,
+                        "Numeric comparison should correctly show 999586 < 1000176")
+
+    def test_binlog_filename_sorting_with_mixed_digit_counts(self):
+        """Test that binlog files are sorted correctly when mixing different digit counts.
+
+        This verifies that the sorted() function with _extract_binlog_number key
+        produces correct chronological ordering across the 6->7 digit boundary.
+        """
+        # Mix of 6-digit and 7-digit binlog filenames
+        unsorted_files = [
+            'mysql-bin-changelog.1000002',
+            'mysql-bin-changelog.999998',
+            'mysql-bin-changelog.1000000',
+            'mysql-bin-changelog.999999',
+            'mysql-bin-changelog.1000001',
+        ]
+
+        # Sort using the helper function
+        sorted_files = sorted(unsorted_files, key=binlog._extract_binlog_number)
+
+        expected_order = [
+            'mysql-bin-changelog.999998',
+            'mysql-bin-changelog.999999',
+            'mysql-bin-changelog.1000000',
+            'mysql-bin-changelog.1000001',
+            'mysql-bin-changelog.1000002',
+        ]
+
+        self.assertEqual(sorted_files, expected_order,
+                         "Binlog files should be sorted in numeric order, not lexicographic")
